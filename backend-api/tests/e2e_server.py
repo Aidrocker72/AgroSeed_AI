@@ -12,7 +12,8 @@ os.environ.update(
     TRIAL_DAYS="14",
 )
 
-from database.connection import engine
+from database.connection import engine, AsyncSessionLocal
+from owner import provision
 from database.models import Base
 from main import app, lifespan
 
@@ -21,6 +22,8 @@ from main import app, lifespan
 async def test_lifespan(application):
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
+    async with AsyncSessionLocal() as db:
+        await provision(db, "owner@example.test", "playwright-test-only")
     async with lifespan(application):
         yield
     await engine.dispose()

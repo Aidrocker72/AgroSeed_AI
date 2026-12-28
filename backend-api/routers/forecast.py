@@ -4,7 +4,7 @@ from database.connection import get_db_session
 from schemas.forecast import ForecastResponse, ForecastCreate
 from services.forecast import ForecastService
 from auth.jwt import JWTAuth
-from auth.access import active_user
+from auth.access import active_user, writable_user
 from database.models import User
 
 
@@ -62,7 +62,7 @@ async def run_forecast(
 @router.delete("/{forecast_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_forecast(
     forecast_id: int,
-    current_user: User = Depends(jwt_auth.get_current_user),
+    current_user: User = Depends(writable_user),
     db: AsyncSession = Depends(get_db_session),
 ):
     forecast = await forecast_service.get_forecast(db, forecast_id)

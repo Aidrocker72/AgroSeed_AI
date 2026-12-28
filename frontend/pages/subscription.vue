@@ -3,7 +3,8 @@
   <div v-if="user" class="plans">
     <section class="card plan-info">
       <CreditCard /><h2>{{ user.is_trial ? 'Пробный доступ' : 'Подписка компании' }}</h2>
-      <p>{{ user.active ? 'Действует до' : 'Доступ завершён' }}</p>
+      <p v-if="user.suspended">Только просмотр · срок подписки до</p>
+      <p v-else>{{ user.active ? 'Действует до' : 'Доступ завершён' }}</p>
       <strong>{{ new Date(user.access_until).toLocaleString('ru-RU', { dateStyle:'long', timeStyle:'short' }) }}</strong>
     </section>
     <section class="card">
@@ -12,9 +13,12 @@
       <p>Электронная почта</p><b>{{ user.email }}</b>
     </section>
     <section class="card renew">
-      <h2>Как продлить доступ</h2>
+      <h2>{{ user.suspended ? 'Как восстановить доступ' : 'Как продлить доступ' }}</h2>
+      <p v-if="user.suspended">Администратор ограничил изменения. Вы можете просматривать историю. Для восстановления обратитесь к администратору сервиса и укажите почту кабинета.</p>
+      <template v-else>
       <p>Свяжитесь с администратором сервиса и укажите почту кабинета. После подтверждения оплаты администратор продлит доступ вручную. Автоматических списаний нет.</p>
       <p>После окончания срока можно просматривать и удалять сохранённые записи. Добавление прайсов и новые прогнозы станут доступны после продления.</p>
+      </template>
       <button class="btn secondary" :disabled="loading" @click="refresh"><RefreshCw />{{ loading ? 'Проверяем…' : 'Проверить статус' }}</button>
       <span role="status">{{ message }}</span>
     </section>

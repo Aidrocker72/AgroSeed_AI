@@ -56,8 +56,8 @@ const handleLogin = async () => {
   error.value = ''
   
   try {
-    await authStore.login(email.value, password.value)
-    await router.push('/offers')
+    const account = await authStore.login(email.value, password.value)
+    await router.push(account.is_admin ? '/admin' : '/offers')
   } catch (err: any) {
     error.value = err.status === 401 ? 'Проверьте почту и пароль' : err.status === 400 ? 'Эта почта уже зарегистрирована' : 'Ошибка входа'
   } finally {

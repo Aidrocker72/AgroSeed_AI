@@ -5,7 +5,7 @@ from starlette.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth.access import active_user
+from auth.access import active_user, writable_user
 from auth.jwt import JWTAuth
 from database.connection import get_db_session
 from database.models import Company, Offer, User
@@ -34,7 +34,7 @@ async def add_offer(body: OfferInput, user: User = Depends(active_user), db: Asy
 
 
 @router.delete("/{offer_id}", status_code=204)
-async def delete_offer(offer_id: int, user: User = Depends(current_user), db: AsyncSession = Depends(get_db_session)):
+async def delete_offer(offer_id: int, user: User = Depends(writable_user), db: AsyncSession = Depends(get_db_session)):
     offer = await db.scalar(select(Offer).where(Offer.company_id == user.company_id, Offer.id == offer_id))
     if offer is None:
         raise HTTPException(404, "Предложение не найдено")

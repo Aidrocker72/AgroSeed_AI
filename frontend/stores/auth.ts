@@ -8,11 +8,12 @@ export const useAuthStore = defineStore('auth', () => {
 
   const login = async (email: string, password: string) => {
     const config = useRuntimeConfig()
-    const response = await $fetch<{ access_token: string }>('/auth/login', {
+    const response = await $fetch<{ access_token: string; is_admin: boolean }>('/auth/login', {
       baseURL: config.public.apiBaseUrl,
       method: 'POST',
       body: { email, password },
     })
+    user.value = null
     tokenCookie.value = response.access_token
     token.value = response.access_token
     return response

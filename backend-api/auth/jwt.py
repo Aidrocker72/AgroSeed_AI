@@ -53,11 +53,15 @@ class JWTAuth:
         user = await self.user_repository.get(db, user_id)
         if user is None:
             raise credentials_exception
+        # A privileged session must have been issued at a successful admin login.
+        if user.is_admin and (not user.admin_session or payload.get("sid") != user.admin_session):
+            raise credentials_exception
         return user
 
-    def create_token_response(self, user_id: int):
+    def create_token_response(self, user: User):
         access_token_expires = timedelta(minutes=settings.access_token_expire_minutes)
-        access_token = self.create_access_token(
-            data={"sub": str(user_id)}, expires_delta=access_token_expires
-        )
-        return {"access_token": access_token, "token_type": "bearer"}
+        claims = {"sub": str(user.id)}
+        if user.is_admin:
+            claims["sid"] = user.admin_session
+        access_token = self.create_access_token(data=claims, expires_delta=access_token_expires)
+        return {"access_token": access_token, "token_type": "bearer", "is_admin": user.is_admin}

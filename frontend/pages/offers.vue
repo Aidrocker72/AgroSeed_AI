@@ -59,7 +59,7 @@
             <td data-label="Упаковка, ₽">{{ money.format(Number(row.price_rub)) }}</td>
             <td data-label="₽ / кг"><strong>{{ money.format(unitPrice(row)) }}</strong></td>
             <template v-if="grams"><td data-label="Упаковок">{{ packs(row) }}</td><td data-label="Итого, ₽"><strong>{{ money.format(total(row)) }}</strong></td></template>
-            <td><button class="remove" title="Удалить" :aria-label="'Удалить предложение ' + row.supplier" :disabled="busy || importing" @click="remove(row)"><Trash2 /></button></td>
+            <td><button v-if="!auth.user?.suspended" class="remove" title="Удалить" :aria-label="'Удалить предложение ' + row.supplier" :disabled="busy || importing" @click="remove(row)"><Trash2 /></button></td>
           </tr>
         </tbody>
       </table>

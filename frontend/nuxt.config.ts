@@ -1,6 +1,7 @@
 import { defineNuxtConfig } from 'nuxt/config'
 
 export default defineNuxtConfig({
+  routeRules: { '/admin': { ssr: false }, '/admin/**': { ssr: false } },
   css: ['@fontsource-variable/manrope', '~/assets/base.css'],
   app: {
     head: {

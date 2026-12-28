@@ -15,6 +15,9 @@ class Company(Base):
     access_until = Column(DateTime(timezone=True), nullable=False)
     is_trial = Column(Boolean, nullable=False)
 
+    suspended = Column(Boolean, nullable=False, default=False)
+    access_version = Column(Integer, nullable=False, default=0)
+
     @property
     def expires_utc(self):
         if self.access_until.tzinfo is None:
@@ -23,7 +26,7 @@ class Company(Base):
 
     @property
     def active(self):
-        return self.expires_utc > _now()
+        return not self.suspended and self.expires_utc > _now()
 
 
 class User(Base):
@@ -33,6 +36,8 @@ class User(Base):
     company_id = Column(Integer, ForeignKey("companies.id"), nullable=False, index=True)
     company = relationship("Company", lazy="joined")
     email = Column(String, unique=True, index=True, nullable=False)
+    is_admin = Column(Boolean, nullable=False, default=False)
+    admin_session = Column(String(64))
     password_hash = Column(String, nullable=False)
     created_at = Column(DateTime(timezone=True), default=_now)
 
@@ -98,3 +103,16 @@ class Offer(Base):
     offered_on = Column(Date, nullable=False)
     weight_kg = Column(Numeric(10, 3), nullable=False)
     price_rub = Column(Numeric(12, 2), nullable=False)
+
+
+class AccessEvent(Base):
+    __tablename__ = "access_events"
+
+    id = Column(Integer, primary_key=True)
+    company_id = Column(Integer, ForeignKey("companies.id"), nullable=False, index=True)
+    actor_id = Column(Integer, ForeignKey("users.id"))
+    action = Column(String(16), nullable=False)
+    days = Column(Integer)
+    previous_until = Column(DateTime(timezone=True), nullable=False)
+    access_until = Column(DateTime(timezone=True), nullable=False)
+    created_at = Column(DateTime(timezone=True), default=_now, nullable=False)

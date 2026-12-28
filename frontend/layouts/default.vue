@@ -1,13 +1,13 @@
 <template>
   <div class="workspace" @keydown.esc="close">
     <header class="mobile-bar">
-      <Brand to="/offers" />
+      <Brand :to="home" />
       <button aria-label="Открыть меню" :aria-expanded="opened" @click="toggle"><Menu /></button>
     </header>
     <div v-if="opened" class="scrim" @click="close" />
     <aside :class="{ opened }">
       <div class="side-head">
-        <Brand to="/offers" @click="close" />
+        <Brand :to="home" @click="close" />
         <button ref="dismiss" class="close" aria-label="Закрыть меню" @click="close"><X /></button>
       </div>
       <nav aria-label="Основное меню">
@@ -19,14 +19,14 @@
           </NuxtLink>
         </div>
       </nav>
-      <NuxtLink to="/subscription" class="plan" @click="close">
+      <NuxtLink v-if="!user?.is_admin" to="/subscription" class="plan" @click="close">
         <div><CreditCard />{{ user?.is_trial ? 'Пробный доступ' : 'Подписка' }}<ChevronRight /></div>
-        <small v-if="user">{{ user.active ? 'До ' + expiry : 'Доступ истёк' }}</small>
+        <small v-if="user">{{ user.suspended ? 'Только просмотр' : user.active ? 'До ' + expiry : 'Доступ истёк' }}</small>
         <small v-else>Условия доступа</small>
       </NuxtLink>
       <div class="profile">
         <span class="avatar">{{ user?.company?.slice(0,1).toUpperCase() || 'А' }}</span>
-        <NuxtLink to="/subscription" @click="close"><b>{{ user?.company || 'Мой кабинет' }}</b><small>{{ user?.email }}</small></NuxtLink>
+        <NuxtLink :to="user?.is_admin ? '/admin' : '/subscription'" @click="close"><b>{{ user?.company || 'Мой кабинет' }}</b><small>{{ user?.email }}</small></NuxtLink>
         <button @click="auth.logout" title="Выйти" aria-label="Выйти"><LogOut /></button>
       </div>
     </aside>
@@ -36,8 +36,8 @@
         <span v-if="today"><CalendarDays />{{ today }}</span>
       </div>
       <main>
-        <div v-if="user && !user.active && route.path !== '/subscription'" class="notice">
-          <LockKeyhole /><div>Срок доступа истёк. История сохранена. <NuxtLink to="/subscription">Как продлить доступ</NuxtLink></div>
+        <div v-if="user && !user.is_admin && !user.active && route.path !== '/subscription'" class="notice">
+          <LockKeyhole /><div>{{ user.suspended ? 'Доступен только просмотр.' : 'Срок доступа истёк. История сохранена.' }} <NuxtLink to="/subscription">Как продлить доступ</NuxtLink></div>
         </div>
         <div v-if="demo" class="notice">
           <Info /><div><b>Демонстрационный прогноз.</b> Цены рассчитаны или сгенерированы. Прайсы компании в расчёте не участвуют.</div>
@@ -49,8 +49,8 @@
 </template>
 
 <script setup lang="ts">
-import { FileSpreadsheet, ChartSpline, GitCompareArrows, ChartNoAxesCombined, Menu, X, LogOut, CreditCard, ChevronRight, CalendarDays, PanelsTopLeft, Info, LockKeyhole } from '@lucide/vue'
-const groups = [
+import { Building2, History, FileSpreadsheet, ChartSpline, GitCompareArrows, ChartNoAxesCombined, Menu, X, LogOut, CreditCard, ChevronRight, CalendarDays, PanelsTopLeft, Info, LockKeyhole } from '@lucide/vue'
+const clientGroups = [
   { name: 'Закупки', demo: false, links: [
     { to: '/offers', icon: FileSpreadsheet, label: 'Прайсы' },
     { to: '/analytics', icon: ChartNoAxesCombined, label: 'Аналитика цен' },
@@ -63,10 +63,18 @@ const groups = [
 const auth = useAuthStore()
 const { user } = storeToRefs(auth)
 const route = useRoute()
+const ownerGroups = [
+  { name:'Управление', demo:false, links:[
+    { to:'/admin', icon:Building2, label:'Компании' },
+    { to:'/admin/history', icon:History, label:'Журнал доступа' },
+  ] },
+]
+const home = computed(() => user.value?.is_admin ? '/admin' : '/offers')
+const groups = computed(() => user.value?.is_admin ? ownerGroups : clientGroups)
 const opened = ref(false)
 const dismiss = ref<HTMLButtonElement>()
 const today = ref('')
-const title = computed(() => groups.flatMap(g => g.links).find(l => l.to === route.path)?.label ||
+const title = computed(() => [...ownerGroups, ...clientGroups].flatMap(g => g.links).find(l => l.to === route.path)?.label ||
   (route.path === '/subscription' ? 'Подписка' : 'Прогноз'))
 const demo = computed(() => ['/dashboard', '/compare'].includes(route.path) || route.path.startsWith('/forecast/'))
 const expiry = computed(() => user.value && new Date(user.value.access_until).toLocaleDateString('ru-RU', { day:'numeric', month:'long', year:'numeric' }))
@@ -80,10 +88,13 @@ async function toggle() {
 onMounted(() => {
   const date = new Date().toLocaleDateString('ru-RU', { weekday:'long', day:'numeric', month:'long' })
   today.value = date.charAt(0).toUpperCase() + date.slice(1)
-  auth.fetchUser()
+  if (!auth.user) auth.fetchUser()
   window.addEventListener('resize', close)
 })
 onUnmounted(() => window.removeEventListener('resize', close))
+watch(user, account => {
+  if (account?.is_admin && !route.path.startsWith('/admin')) navigateTo('/admin', {replace:true})
+})
 watch(() => route.path, () => { close(); if (auth.isAuthenticated) auth.fetchUser() })
 </script>
 

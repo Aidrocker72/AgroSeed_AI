@@ -1,3 +1,4 @@
+import secrets
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from database.connection import get_db_session
@@ -37,12 +38,15 @@ async def login(credentials: UserCreate, db: AsyncSession = Depends(get_db_sessi
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    return jwt_auth.create_token_response(user.id)
+    if user.is_admin:
+        user.admin_session = secrets.token_hex(32)
+        await db.commit()
+    return jwt_auth.create_token_response(user)
 
 
 @router.post("/refresh")
 async def refresh_token(current_user: User = Depends(jwt_auth.get_current_user)):
-    return jwt_auth.create_token_response(current_user.id)
+    return jwt_auth.create_token_response(current_user)
 
 
 @router.get("/me")
@@ -50,6 +54,8 @@ async def account(current_user: User = Depends(jwt_auth.get_current_user)):
     company = current_user.company
     return {
         "email": current_user.email,
+        "is_admin": current_user.is_admin,
+        "suspended": company.suspended,
         "company": company.name,
         "is_trial": company.is_trial,
         "access_until": company.expires_utc,

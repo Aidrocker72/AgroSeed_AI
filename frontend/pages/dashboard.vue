@@ -65,7 +65,7 @@
               <NuxtLink :to="`/forecast/${forecast.id}`" class="btn btn-secondary">
                 Открыть
               </NuxtLink>
-              <button class="btn btn-danger" @click="handleDelete(forecast.id)">
+              <button v-if="!auth.user?.suspended" class="btn btn-danger" @click="handleDelete(forecast.id)">
                 Удалить
               </button>
             </div>
