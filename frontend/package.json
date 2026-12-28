@@ -8,18 +8,20 @@
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare"
+    "postinstall": "nuxt prepare",
+    "test:e2e": "npm run build && playwright test"
   },
   "devDependencies": {
     "@nuxt/devtools": "latest",
+    "@playwright/test": "^1.66.1",
     "nuxt": "^3.8.0"
   },
   "dependencies": {
     "@pinia/nuxt": "^0.5.1",
+    "chart.js": "^4.4.0",
     "pinia": "^2.1.7",
     "vue": "^3.3.7",
-    "vue-router": "^4.2.5",
-    "chart.js": "^4.4.0",
-    "vue-chartjs": "^5.2.0"
+    "vue-chartjs": "^5.2.0",
+    "vue-router": "^4.2.5"
   }
 }

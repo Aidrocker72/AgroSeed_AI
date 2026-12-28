@@ -12,8 +12,11 @@ test.describe('Login Page', () => {
     await expect(page.locator('button[type="submit"]')).toContainText('Войти')
   })
 
-  test('should allow user to log in with valid credentials', async ({ page }) => {
-    // Заполняем форму валидными данными
+  test('should allow user to log in with valid credentials', async ({ page, request }) => {
+    const response = await request.post('http://127.0.0.1:31876/api/v1/auth/register', {
+      data: { email: 'test@example.com', password: 'password123', company_name: 'Тест' },
+    })
+    expect(response.ok()).toBeTruthy()
     await page.locator('#email').fill('test@example.com')
     await page.locator('#password').fill('password123')
     

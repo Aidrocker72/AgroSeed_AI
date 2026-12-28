@@ -2,7 +2,12 @@
   <div class="offers">
     <h1>Предложения поставщиков</h1>
     <p>Указывайте цену за упаковку с учётом одинаковых условий доставки и НДС. Сравнение по весу подходит для семян, которые продаются в килограммах.</p>
-    <form v-if="auth.user?.active !== false" @submit.prevent="add">
+    <div v-if="auth.user?.active !== false" class="mode">
+      <button :disabled="busy || importing" :aria-pressed="!upload" @click="upload = false">Ввести вручную</button>
+      <button :disabled="busy || importing" :aria-pressed="upload" @click="upload = true">Импорт из файла</button>
+    </div>
+    <OfferImport v-if="auth.user?.active !== false && upload" @saved="merge" @pending="importing = $event" />
+    <form v-else-if="auth.user?.active !== false" @submit.prevent="add">
       <label>Культура и сорт
         <input v-model.trim="form.product" list="products" placeholder="Пшеница, сорт" required maxlength="160" />
         <datalist id="products"><option v-for="name in products" :key="name" :value="name" /></datalist>
@@ -21,11 +26,20 @@
           <option v-for="name in products" :key="name" :value="name">{{ name }}</option>
         </select>
       </label>
-      <span v-if="filter">По возрастанию цены за кг · {{ rows.length }} шт.</span>
+      <label v-if="filter">Нужно закупить, кг
+        <input v-model="quantity" type="number" step="0.001" min="0.001" max="9999999" placeholder="Например, 100" />
+      </label>
+      <span v-if="filter && !grams">По возрастанию цены за кг · {{ rows.length }} шт.</span>
+    </div>
+    <p v-if="filter && quantity !== '' && !grams" role="alert">Укажите от 0,001 до 9 999 999 кг с точностью до грамма.</p>
+    <div v-if="grams && rows.length" class="estimate" role="status">
+      <strong>Минимальная сумма — {{ money.format(total(rows[0])) }} ₽ · {{ rows[0].supplier }}</strong>
+      <div v-if="rows.length > 1">Разница с самым дорогим предложением — {{ money.format(total(rows[rows.length - 1]) - total(rows[0])) }} ₽</div>
+      <small>Расчёт для целых упаковок у одного поставщика. Включены все даты, проверьте актуальность цен.</small>
     </div>
     <div v-if="items.length" class="sheet">
       <table>
-        <thead><tr><th>Дата</th><th>Сорт</th><th>Поставщик</th><th>Вес, кг</th><th>Упаковка, ₽</th><th>₽ / кг</th><th></th></tr></thead>
+        <thead><tr><th>Дата</th><th>Сорт</th><th>Поставщик</th><th>Вес, кг</th><th>Упаковка, ₽</th><th>₽ / кг</th><template v-if="grams"><th>Упаковок</th><th>Итого, ₽</th></template><th></th></tr></thead>
         <tbody>
           <tr v-for="row in rows" :key="row.id">
             <td>{{ row.offered_on.split('-').reverse().join('.') }}</td>
@@ -33,25 +47,22 @@
             <td>{{ Number(row.weight_kg).toLocaleString('ru-RU') }}</td>
             <td>{{ money.format(Number(row.price_rub)) }}</td>
             <td><strong>{{ money.format(unitPrice(row)) }}</strong></td>
-            <td><button class="remove" :disabled="busy" @click="remove(row)">Удалить</button></td>
+            <template v-if="grams"><td>{{ packs(row) }}</td><td><strong>{{ money.format(total(row)) }}</strong></td></template>
+            <td><button class="remove" :disabled="busy || importing" @click="remove(row)">Удалить</button></td>
           </tr>
         </tbody>
       </table>
     </div>
-    <p v-else-if="!error" class="empty">{{ busy ? 'Загрузка…' : 'Здесь появятся цены вашей компании. Добавьте предложения по одному сорту и выберите его для сравнения.' }}</p>
+    <p v-else-if="!error && !upload" class="empty">{{ busy ? 'Загрузка…' : 'Здесь появятся цены вашей компании. Добавьте предложения по одному сорту и выберите его для сравнения.' }}</p>
   </div>
 </template>
 
 <script setup lang="ts">
+import type { Offer } from '~/types/offer'
 definePageMeta({ middleware: 'auth' })
-interface Offer {
-  id: number
-  product: string
-  supplier: string
-  offered_on: string
-  weight_kg: string
-  price_rub: string
-}
+const upload = ref(false)
+const importing = ref(false)
+const quantity = ref<number | ''>('')
 const auth = useAuthStore()
 const api = useApi()
 const items = ref<Offer[]>([])
@@ -62,8 +73,16 @@ const form = reactive({ product: '', supplier: '', offered_on: '', price_rub: ''
 const money = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const products = computed(() => [...new Set(items.value.map(item => item.product))].sort())
 const unitPrice = (item: Offer) => Number(item.price_rub) / Number(item.weight_kg)
+// Calculate in grams to avoid an extra pack when a decimal ratio is exact.
+const grams = computed(() => {
+  const kg = Number(quantity.value)
+  return filter.value && kg >= 0.001 && kg <= 9999999 && Number(kg.toFixed(3)) === kg
+    ? Math.round(kg * 1000) : 0
+})
+const packs = (item: Offer) => Math.ceil(grams.value / Math.round(Number(item.weight_kg) * 1000))
+const total = (item: Offer) => packs(item) * Math.round(Number(item.price_rub) * 100) / 100
 const rows = computed(() => filter.value
-  ? items.value.filter(item => item.product === filter.value).sort((a, b) => unitPrice(a) - unitPrice(b))
+  ? items.value.filter(item => item.product === filter.value).sort((a, b) => grams.value ? total(a) - total(b) : unitPrice(a) - unitPrice(b))
   : items.value)
 
 async function request(action: () => Promise<void>) {
@@ -84,13 +103,18 @@ onMounted(() => {
   request(async () => { items.value = await api<Offer[]>('/offers') })
 })
 
+function merge(saved: Offer[]) {
+  if (!saved.length) return
+  items.value.push(...saved)
+  items.value.sort((a, b) => b.offered_on.localeCompare(a.offered_on) || b.id - a.id)
+  filter.value = saved.every(item => item.product === saved[0].product) ? saved[0].product : ''
+}
+
 function add() {
   if (busy.value) return
   request(async () => {
     const saved = await api<Offer>('/offers', { method: 'POST', body: { ...form } })
-    items.value.push(saved)
-    items.value.sort((a, b) => b.offered_on.localeCompare(a.offered_on) || b.id - a.id)
-    filter.value = saved.product
+    merge([saved])
     form.supplier = ''
     form.price_rub = ''
   })
@@ -116,7 +140,12 @@ label { display: grid; gap: .5rem; font-size: .85rem; font-weight: 600; min-widt
 input, select, button { font: inherit; font-size: .94rem; border-radius: .45rem; height: 42px; }
 input, select { width: 100%; padding: 0 .65rem; min-width: 0; border: 1px solid #bacbc0; font-weight: 400; background: white; color: #183527; }
 button { border: 0; background: #206241; color: white; padding: 0 1rem; cursor: pointer; }
-button:disabled { opacity: .6; cursor: wait; }
+button:disabled { opacity: .6; cursor: default; }
+.mode { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: 1rem; }
+.mode [aria-pressed=false] { background: #e7eeea; color: #234e39; }
+.estimate { background: #e2efe6; padding: 1rem; line-height: 1.65; margin-bottom: 1rem; border-radius: .65rem; overflow-wrap: anywhere; }
+.estimate small { display: block; color: #506258; }
+.toolbar input { max-width: 13rem; }
 .remove { padding: 0; background: none; color: #934537; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin: 2rem 0 1rem; color: #476254; font-size: .9rem; }
 .toolbar label { max-width: 100%; }
