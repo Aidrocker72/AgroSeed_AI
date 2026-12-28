@@ -2,7 +2,7 @@
   <div class="forecast-detail">
     <div v-if="loading" class="loading">Загрузка...</div>
 
-    <div v-else-if="currentForecast" class="forecast-content">
+    <div v-else-if="currentForecast" class="forecast-content stack">
       <div class="forecast-header">
         <NuxtLink to="/dashboard" class="back-link">← Назад</NuxtLink>
         <h1>{{ getTerritoryName(currentForecast.territory_id) }}</h1>
@@ -49,7 +49,7 @@
       <div class="card">
         <div class="table-top">
           <h2>Прогнозируемые данные</h2>
-          <button class="export-btn" @click="exportCsv">⬇ Скачать CSV</button>
+          <button class="export-btn" @click="exportCsv">Скачать CSV</button>
         </div>
         <div class="data-table">
           <div class="table-header">
@@ -102,8 +102,8 @@ const chartData = computed(() => {
       {
         label: 'Прогноз',
         data: forecast.map((item: any) => item.predicted_price),
-        borderColor: '#007bff',
-        backgroundColor: 'rgba(0, 123, 255, 0.08)',
+        borderColor: '#26744d',
+        backgroundColor: 'rgba(42, 119, 71, 0.08)',
         tension: 0.4,
         fill: false,
         pointRadius: 2,
@@ -111,8 +111,8 @@ const chartData = computed(() => {
       ...(ci ? [{
         label: 'Верхняя граница',
         data: ci.upper_bound,
-        borderColor: 'rgba(0,123,255,0.25)',
-        backgroundColor: 'rgba(0,123,255,0.08)',
+        borderColor: 'rgba(42,119,71,0.25)',
+        backgroundColor: 'rgba(42,119,71,0.08)',
         borderDash: [4, 4],
         tension: 0.4,
         fill: '+1',
@@ -120,8 +120,8 @@ const chartData = computed(() => {
       }, {
         label: 'Нижняя граница',
         data: ci.lower_bound,
-        borderColor: 'rgba(0,123,255,0.25)',
-        backgroundColor: 'rgba(0,123,255,0.08)',
+        borderColor: 'rgba(42,119,71,0.25)',
+        backgroundColor: 'rgba(42,119,71,0.08)',
         borderDash: [4, 4],
         tension: 0.4,
         fill: false,
@@ -133,7 +133,7 @@ const chartData = computed(() => {
 
 const chartOptions = {
   responsive: true,
-  maintainAspectRatio: true,
+  maintainAspectRatio: false,
   plugins: { legend: { display: false } },
   scales: { y: { beginAtZero: false } },
 }
@@ -217,220 +217,18 @@ const exportCsv = () => {
 </script>
 
 <style scoped>
-.forecast-detail {
-  padding: 1.5rem 2rem;
-  max-width: 1200px;
-  margin: 0 auto;
-}
-
-.loading, .error {
-  text-align: center;
-  padding: 3rem;
-  font-size: 1.1rem;
-  color: #666;
-}
-
-.back-link {
-  display: inline-block;
-  color: #007bff;
-  text-decoration: none;
-  margin-bottom: 0.5rem;
-  font-size: 0.9rem;
-}
-
-.forecast-header {
-  margin-bottom: 1.5rem;
-}
-
-.forecast-header h1 {
-  margin: 0.25rem 0 0.5rem;
-  font-size: 1.6rem;
-}
-
-.header-tags {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.tag {
-  font-size: 0.8rem;
-  padding: 0.2rem 0.6rem;
-  border-radius: 12px;
-  font-weight: 600;
-}
-
-.tag-crop  { background: #e8f4fd; color: #0066cc; }
-.tag-period { background: #f0faf0; color: #2d862d; }
-.tag-date  { background: #f5f5f5; color: #555; font-weight: 400; }
-
-.two-col {
-  display: grid;
-  grid-template-columns: 1fr 220px;
-  gap: 1.5rem;
-  margin-bottom: 1.5rem;
-  align-items: start;
-}
-
-.card {
-  background: white;
-  padding: 1.25rem;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-}
-
-.card h2 {
-  margin: 0 0 1rem;
-  font-size: 1rem;
-  color: #333;
-}
-
-.chart-card { }
-
-.chart-wrap {
-  height: 240px;
-  position: relative;
-}
-
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.stat-card {
-  padding: 1rem;
-}
-
-.stat-label {
-  font-size: 0.75rem;
-  color: #888;
-  margin-bottom: 0.25rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-
-.stat-value {
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: #222;
-}
-
-.model-name {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #555;
-}
-
-.stat-sub {
-  font-size: 0.8rem;
-  color: #888;
-  margin-top: 0.15rem;
-}
-
-.stat-sub.positive { color: #28a745; }
-.stat-sub.negative { color: #dc3545; }
-
-.table-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-
-.table-top h2 { margin: 0; }
-
-.export-btn {
-  padding: 0.35rem 0.9rem;
-  border: 1px solid #28a745;
-  border-radius: 4px;
-  background: white;
-  color: #28a745;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.export-btn:hover {
-  background: #28a745;
-  color: white;
-}
-
-.data-table {
-  border: 1px solid #eee;
-  border-radius: 6px;
-  overflow: hidden;
-  font-size: 0.9rem;
-}
-
-.table-header {
-  display: grid;
-  grid-template-columns: 2fr 1.5fr 1fr;
-  background: #f8f9fa;
-  font-weight: 600;
-  padding: 0.6rem 1rem;
-  border-bottom: 1px solid #eee;
-  color: #555;
-}
-
-.table-row {
-  display: grid;
-  grid-template-columns: 2fr 1.5fr 1fr;
-  padding: 0.5rem 1rem;
-  border-bottom: 1px solid #f5f5f5;
-}
-
-.table-row:last-child { border-bottom: none; }
-
-.col-price { color: #007bff; font-weight: 600; }
-
-.positive { color: #28a745; }
-.negative { color: #dc3545; }
-
-@media (max-width: 768px) {
-  .forecast-detail {
-    padding: 1rem;
-  }
-
-  .two-col {
-    grid-template-columns: 1fr;
-  }
-
-  .sidebar {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-
-  .stat-card {
-    flex: 1 1 calc(50% - 0.375rem);
-    min-width: 140px;
-  }
-
-  .forecast-header h1 {
-    font-size: 1.3rem;
-  }
-
-  .table-header,
-  .table-row {
-    grid-template-columns: 1.5fr 1.2fr 1fr;
-    font-size: 0.82rem;
-    padding: 0.45rem 0.6rem;
-  }
-
-  .export-btn {
-    font-size: 0.8rem;
-    padding: 0.3rem 0.6rem;
-  }
-}
-
-@media (max-width: 480px) {
-  .sidebar {
-    flex-direction: column;
-  }
-
-  .stat-card {
-    flex: 1 1 100%;
-  }
-}
+.forecast-header h1 { margin:16px 0 }
+.two-col { display:grid; gap:18px; grid-template-columns:minmax(0,1fr) minmax(220px,29%) }
+.chart-wrap { margin-top:20px }
+.sidebar { display:grid; gap:12px }
+.stat-card { padding:18px }
+.stat-label,.stat-sub { font-size:13px }
+.stat-label { color:var(--muted) }
+.stat-value { font-weight:750; font-size:22px; margin:4px 0; letter-spacing:-.03em }
+.model-name { font-size:15px; overflow-wrap:anywhere }
+.data-table { overflow:auto; max-height:560px }
+.table-header,.table-row { display:grid; grid-template-columns:repeat(3,minmax(110px,1fr)); min-width:360px; text-align:right; padding:13px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; font-size:14px }
+.table-header { background:var(--soft); position:sticky; top:0; font-weight:700 }
+.table-header div:first-child,.table-row div:first-child { text-align:left }
+@media(max-width:800px) { .two-col { grid-template-columns:minmax(0,1fr) } }
 </style>

@@ -17,6 +17,8 @@
     "nuxt": "^3.8.0"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^6.0.0",
+    "@lucide/vue": "^1.96.0",
     "@pinia/nuxt": "^0.5.1",
     "chart.js": "^4.4.0",
     "pinia": "^2.1.7",

@@ -1,9 +1,10 @@
 import { defineNuxtConfig } from 'nuxt/config'
 
 export default defineNuxtConfig({
-  // Настройки приложения
+  css: ['@fontsource-variable/manrope', '~/assets/base.css'],
   app: {
     head: {
+      htmlAttrs: { lang: 'ru' },
       title: 'AgroSeed AI',
       meta: [
         { charset: 'utf-8' },
@@ -11,7 +12,7 @@ export default defineNuxtConfig({
         { hid: 'description', name: 'description', content: 'Сравнение предложений поставщиков семян' }
       ],
       link: [
-        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' }
+        { rel: 'icon', type: 'image/svg+xml', href: '/mark.svg' }
       ]
     }
   },

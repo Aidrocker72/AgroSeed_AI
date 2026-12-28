@@ -1,13 +1,13 @@
 <template>
   <div class="dashboard">
-    <h1>Панель управления</h1>
+    <h1>Прогнозы</h1>
 
     <div class="dashboard-content">
       <div class="card">
-        <h2>Создать новый прогноз</h2>
+        <h2>Новый прогноз</h2>
         <form @submit.prevent="createForecast">
           <div class="form-group">
-            <label for="territory">Регион:</label>
+            <label for="territory">Регион</label>
             <select v-model="selectedTerritory" id="territory" required>
               <option value="">Выберите регион</option>
               <option v-for="t in territories" :key="t.id" :value="t.id">
@@ -17,14 +17,14 @@
           </div>
 
           <div class="form-group">
-            <label for="crop">Культура:</label>
+            <label for="crop">Культура</label>
             <select v-model="selectedCrop" id="crop" required>
               <option v-for="c in crops" :key="c" :value="c">{{ c }}</option>
             </select>
           </div>
 
           <div class="form-group">
-            <label>Период прогноза:</label>
+            <label>Период прогноза</label>
             <div class="period-buttons">
               <button
                 v-for="p in periods"
@@ -48,8 +48,8 @@
 
       <div class="card">
         <h2>Мои прогнозы</h2>
-        <div v-if="forecasts.length === 0" class="no-data">
-          У вас пока нет прогнозов
+        <div v-if="forecasts.length === 0" class="empty">
+          <ChartSpline /><h3>Сохранённых прогнозов пока нет</h3><p>Выберите регион, культуру и период для первого расчёта.</p>
         </div>
         <div v-else class="forecasts-list">
           <div v-for="forecast in forecasts" :key="forecast.id" class="forecast-item">
@@ -77,6 +77,7 @@
 </template>
 
 <script setup lang="ts">
+import { ChartSpline } from '@lucide/vue'
 definePageMeta({
   middleware: 'auth'
 })
@@ -137,206 +138,16 @@ const formatDate = (dateString: string) => {
 </script>
 
 <style scoped>
-.dashboard {
-  padding: 2rem;
-  max-width: 1200px;
-  margin: 0 auto;
-}
-
-.dashboard-content {
-  display: grid;
-  grid-template-columns: 1fr 2fr;
-  gap: 2rem;
-  margin-top: 2rem;
-}
-
-.card {
-  background: white;
-  padding: 1.5rem;
-  border-radius: 8px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-  align-self: start;
-}
-
-.form-group {
-  margin-bottom: 1rem;
-}
-
-label {
-  display: block;
-  margin-bottom: 0.4rem;
-  font-weight: 600;
-  font-size: 0.9rem;
-  color: #444;
-}
-
-select {
-  width: 100%;
-  padding: 0.5rem;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  box-sizing: border-box;
-  font-size: 0.95rem;
-}
-
-.period-buttons {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.period-btn {
-  flex: 1;
-  padding: 0.4rem 0;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  background: white;
-  cursor: pointer;
-  font-size: 0.85rem;
-  transition: all 0.15s;
-}
-
-.period-btn.active {
-  background: #007bff;
-  color: white;
-  border-color: #007bff;
-}
-
-.btn {
-  display: inline-block;
-  padding: 0.5rem 1rem;
-  border-radius: 4px;
-  text-decoration: none;
-  font-weight: bold;
-  cursor: pointer;
-  border: none;
-  font-size: 1rem;
-}
-
-.btn-primary {
-  background-color: #007bff;
-  color: white;
-  width: 100%;
-  margin-top: 0.5rem;
-}
-
-.btn-secondary {
-  background-color: #6c757d;
-  color: white;
-  white-space: nowrap;
-}
-
-.btn-danger {
-  background-color: #dc3545;
-  color: white;
-  white-space: nowrap;
-}
-
-.btn-danger:hover {
-  background-color: #b02a37;
-}
-
-.forecast-actions {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.btn:disabled {
-  background-color: #cccccc;
-  cursor: not-allowed;
-}
-
-.forecasts-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.forecast-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.85rem 1rem;
-  border: 1px solid #eee;
-  border-radius: 6px;
-}
-
-.forecast-info h3 {
-  margin: 0 0 0.3rem;
-  font-size: 1rem;
-}
-
-.forecast-tags {
-  display: flex;
-  gap: 0.4rem;
-  margin-bottom: 0.3rem;
-}
-
-.tag {
-  font-size: 0.75rem;
-  padding: 0.1rem 0.5rem;
-  border-radius: 12px;
-  font-weight: 600;
-}
-
-.tag-crop {
-  background: #e8f4fd;
-  color: #0066cc;
-}
-
-.tag-period {
-  background: #f0faf0;
-  color: #2d862d;
-}
-
-.forecast-date {
-  margin: 0;
-  color: #888;
-  font-size: 0.82rem;
-}
-
-.no-data {
-  text-align: center;
-  color: #999;
-  padding: 2rem;
-}
-
-.error-message {
-  margin-top: 0.75rem;
-  padding: 0.6rem 0.8rem;
-  background: #fff3cd;
-  border: 1px solid #ffc107;
-  border-radius: 4px;
-  color: #856404;
-  font-size: 0.9rem;
-}
-
-@media (max-width: 768px) {
-  .dashboard {
-    padding: 1rem;
-  }
-
-  .dashboard-content {
-    grid-template-columns: 1fr;
-  }
-
-  .period-buttons {
-    flex-wrap: wrap;
-  }
-
-  .period-btn {
-    flex: 1 1 calc(50% - 0.25rem);
-  }
-
-  .forecast-item {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.5rem;
-  }
-
-  .forecast-actions {
-    align-self: flex-end;
-  }
-}
+.dashboard-content { display:grid; grid-template-columns:minmax(305px,2fr) minmax(0,3fr); gap:20px; margin-top:24px; align-items:start }
+form,.form-group { margin-top:22px }
+.period-buttons { display:grid; grid-template-columns:repeat(2,1fr) }
+.period-btn { justify-content:center }
+.btn-primary { width:100%; margin-top:24px }
+.forecasts-list { margin-top:16px; max-height:65vh; overflow:auto }
+.forecast-item { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:18px 0; border-top:1px solid var(--line); justify-content:space-between }
+.forecast-tags { margin:10px 0 6px }
+.forecast-date,.empty p { font-size:13px }
+.empty p { margin:8px auto; max-width:295px }
+.forecast-actions .btn { font-size:13px; min-height:36px; padding:8px 12px }
+@media(max-width:770px) { .dashboard-content { grid-template-columns:minmax(0,1fr) } }
 </style>
