@@ -51,7 +51,7 @@ class ExchangeRate(Base):
     )
 
     id = Column(Integer, primary_key=True, index=True)
-    currency = Column(String(3), nullable=False)
+    currency = Column(String(16), nullable=False)
     date = Column(DateTime(timezone=True), nullable=False)
     rate = Column(Numeric(12, 4), nullable=False)
 

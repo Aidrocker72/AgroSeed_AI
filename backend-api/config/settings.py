@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings
 from typing import Optional, List
 
@@ -8,6 +9,7 @@ class Settings(BaseSettings):
     database_echo: bool = False
 
     # JWT settings — SECRET_KEY must be set via environment variable
+    trial_days: int = Field(default=14, ge=0, le=365)
     secret_key: str
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 30

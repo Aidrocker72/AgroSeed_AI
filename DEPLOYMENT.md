@@ -1,206 +1,53 @@
-# Инструкция по запуску AgroSeed AI
+# Локальный пилот AgroSeed AI
 
-## Требования
-
-- Docker (v20.10 или выше)
-- Docker Compose (v2.0 или выше)
-- Git
-- Python 3.11+ (для локальной разработки)
-- Node.js 18+ (для локальной разработки frontend)
+Используйте Docker Compose v2 из корня проекта. Конфигурация предназначена для локальной проверки. Не публикуйте её напрямую в интернете.
 
 ## Подготовка
 
-1. Клонируйте репозиторий:
-```bash
-git clone https://github.com/your-username/agroseed-ai.git
-cd agroseed-ai
+Для новой копии проекта создайте .env из .env.example и задайте уникальный SECRET_KEY. Следующая команда создаёт файл только при его отсутствии.
+
+```sh
+python3 -c 'from pathlib import Path; import secrets; open(".env","x").write(Path(".env.example").read_text().replace("SECRET_KEY=\n", "SECRET_KEY="+secrets.token_hex(32)+"\n"))'
 ```
 
-2. Убедитесь, что Docker и Docker Compose установлены:
-```bash
-docker --version
-docker-compose --version
+Если .env уже есть, сохраните остальные настройки и замените прежний SECRET_KEY новым значением. Старый ключ попадал в Git. Замена ключа завершит действующие сеансы. Генератор значения запускается так.
+
+```sh
+python3 -c 'import secrets; print(secrets.token_hex(32))'
 ```
 
-## Dev-режим (локальная разработка)
+Перед обновлением существующих баз сохраните резервные копии обеих баз PostgreSQL. При старте Backend и ETL автоматически выполняют свои миграции. Каждый существующий пользователь получает собственную компанию с 14 днями доступа с момента миграции. Для новых регистраций длительность задаёт TRIAL_DAYS от 0 до 365. Значение 0 отключает бесплатный период.
 
-### Запуск всех сервисов
-
-1. Установите переменные окружения:
-```bash
-cp .env.example .env
-# Отредактируйте .env файл с вашими настройками
+```sh
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail=80 backend-api etl-service ai-service frontend
 ```
 
-2. Запустите все сервисы с помощью Docker Compose:
-```bash
-docker-compose up --build
+Откройте [сайт](http://localhost:3000) и [документацию API](http://localhost:8000/docs). PostgreSQL, ETL и AI доступны внутри сети Compose. Для локального просмотра БД можно отдельно запустить `docker compose --profile tools up -d adminer` и открыть [Adminer](http://127.0.0.1:8080). Для остановки с сохранением тома используйте `docker compose --profile tools down`.
+
+## Проверка с двумя кабинетами
+
+1. Зарегистрируйте тестовую компанию и войдите в кабинет. Проверьте дату окончания доступа.
+2. Внесите два предложения с одинаковым названием сорта. Упаковка 25 кг за 3500 ₽ даёт 140 ₽/кг, упаковка 40 кг за 5200 ₽ даёт 130 ₽/кг. При выбранном сорте предложение за 130 ₽/кг должно быть первым.
+3. Откройте демопрогноз, выберите регион, культуру и срок. Проверьте отметку деморежима в интерфейсе и CSV.
+4. Выйдите, создайте второй аккаунт с тем же названием компании и другим email. Оба списка должны быть пустыми.
+
+## Ручное продление
+
+Команду выполняет оператор с доступом к серверу после подтверждения оплаты. Замените адрес на email нужного аккаунта.
+
+```sh
+docker compose exec backend-api python renew.py buyer@example.org 30
 ```
 
-Альтернативно, можно запускать сервисы по отдельности:
+Срок увеличивается на 30 дней от текущего окончания доступа или от момента продления, если период уже закончился. Повторный запуск добавит ещё 30 дней. Обновите страницу для проверки. Приём платежей, автопродление и журнал оплат пока отсутствуют.
 
-### Запуск Backend API
+## Перед внешним пилотом
 
-```bash
-cd backend-api
-pip install -r requirements.txt
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
-```
-
-### Запуск ETL сервиса
-
-```bash
-cd etl-service
-pip install -r requirements.txt
-uvicorn main:app --reload --host 0.0.0.0 --port 8001
-```
-
-### Запуск AI сервиса
-
-```bash
-cd ai-service
-pip install -r requirements.txt
-uvicorn main:app --reload --host 0.0.0.0 --port 8002
-```
-
-### Запуск Frontend
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-### Запуск PostgreSQL
-
-```bash
-docker run --name agroseed-postgres \
-  -e POSTGRES_DB=agroseed \
-  -e POSTGRES_USER=user \
-  -e POSTGRES_PASSWORD=password \
-  -p 5432:5432 \
-  -d postgres:15
-```
-
-## Prod-режим (боевое развертывание)
-
-### С использованием Docker Compose
-
-1. Подготовьте файл `.env` с боевыми настройками:
-```bash
-# .env
-DEBUG=False
-SECRET_KEY=d0753797ba0f8d4e716b31f7e80e9bf026fe19e3a5a0ae7210bfab23449a3253your-production-secret-key
-DATABASE_URL=postgresql+asyncpg://user:password@postgres:5432/agroseed
-ETL_SERVICE_URL=http://etl-service:8000
-AI_SERVICE_URL=http://ai-service:8000
-```
-
-2. Запустите сервисы в продакшен режиме:
-```bash
-docker-compose -f docker-compose.yml up -d --scale backend-api=2 --scale ai-service=2
-```
-
-### Масштабирование сервисов
-
-Для увеличения количества экземпляров сервисов:
-```bash
-docker-compose up -d --scale backend-api=3 --scale etl-service=2
-```
-
-### Запуск с SSL/TLS
-
-Для безопасного соединения рекомендуется использовать nginx-proxy:
-```bash
-# Запуск nginx-proxy с Let's Encrypt
-docker network create proxy
-docker run -d -p 80:80 -p 443:443 \
-  --name nginx-proxy \
-  --net proxy \
-  -v /var/run/docker.sock:/tmp/docker.sock:ro \
-  jwilder/nginx-proxy
-
-# Запуск сервисов с настройками для HTTPS
-docker-compose -f docker-compose.yml up -d
-```
-
-## Миграции базы данных
-
-### Применение миграций
-
-Для каждого сервиса выполните:
-```bash
-# Для backend-api
-cd backend-api
-alembic upgrade head
-
-# Для etl-service
-cd etl-service
-alembic upgrade head
-```
-
-### Создание новых миграций
-
-```bash
-# В директории соответствующего сервиса
-alembic revision --autogenerate -m "Описание миграции"
-alembic upgrade head
-```
-
-## Тестирование
-
-### Запуск unit-тестов
-
-```bash
-# Для backend-api
-cd backend-api
-python -m pytest tests/ -v
-
-# Для etl-service
-cd etl-service
-python -m pytest tests/ -v
-
-# Для ai-service
-cd ai-service
-python -m pytest tests/ -v
-```
-
-### Запуск интеграционных тестов
-
-```bash
-# После запуска всех сервисов
-python -m pytest tests/integration/ -v
-```
-
-## Мониторинг и логирование
-
-Сервисы выводят логи в stdout/stderr, которые можно посмотреть через Docker:
-```bash
-docker-compose logs -f backend-api
-docker-compose logs -f etl-service
-docker-compose logs -f ai-service
-```
-
-## Обновление сервисов
-
-1. Обновите код:
-```bash
-git pull origin main
-```
-
-2. Пересоберите и запустите обновленные сервисы:
-```bash
-docker-compose build
-docker-compose up -d
-```
-
-## Резервное копирование
-
-Для создания резервной копии базы данных:
-```bash
-docker exec agroseed_postgres pg_dump -U user agroseed > backup_$(date +%Y%m%d_%H%M%S).sql
-```
-
-Для восстановления из резервной копии:
-```bash
-cat backup_file.sql | docker exec -i agroseed_postgres psql -U user agroseed
+- Смените ранее опубликованные секреты и тестовые реквизиты PostgreSQL. Согласуйте пароль существующей роли с настройками подключений обеих баз.
+- Настройте HTTPS и обратный прокси, CORS_ORIGINS в формате JSON-массива и NUXT_PUBLIC_API_BASE_URL с публичным путём /api/v1.
+- Проверьте восстановление резервной копии и миграции на копии PostgreSQL. Ограничьте частоту входов, регистраций и дорогих запусков прогноза. Добавьте подтверждение email, восстановление пароля и защиту от повторного получения пробного периода.
+- До загрузки конфиденциальных прайсов проверьте изоляцию на стенде. Согласуйте с клиентом правила доступа, хранения и удаления его данных.
+- Для платных прогнозов соберите проверенную историю цен посевного материала и проведите проверку на нескольких последовательных временных отрезках для каждого горизонта. Сравните с прогнозом по последней известной цене.

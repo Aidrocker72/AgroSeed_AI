@@ -1,7 +1,7 @@
 import pytest
 from models.predictor import PricePredictor
 from datetime import datetime, timedelta
-from unittest.mock import patch
+import pandas as pd
 
 
 @pytest.fixture
@@ -42,7 +42,7 @@ def test_predictor_initialization():
 def test_prepare_data(sample_seed_data, sample_news_data):
     """Тест подготовки данных"""
     predictor = PricePredictor()
-    df = predictor._prepare_data(sample_seed_data, sample_news_data)
+    df = predictor._prepare_data(sample_seed_data)
     
     assert df is not None
     assert len(df) > 0
@@ -116,3 +116,25 @@ def test_save_and_load_model(sample_seed_data, sample_news_data, tmp_path):
     
     # Проверяем, что новая модель загружена и обучена
     assert new_predictor.is_trained
+
+
+def test_features_use_only_prior_observations(sample_seed_data):
+    model = PricePredictor()
+    rows = sample_seed_data
+    before = model._training_features(model._prepare_data(rows))
+    rows[15]["price"] *= 3
+    after = model._training_features(model._prepare_data(rows))
+    pd.testing.assert_frame_equal(before.iloc[:15], after.iloc[:15])
+    assert before.iloc[15].price_lag_1 != after.iloc[15].price_lag_1
+
+
+def test_external_inputs_are_as_of_previous_day(sample_seed_data):
+    model = PricePredictor()
+    day = datetime.fromisoformat(sample_seed_data[10]["date"]).date()
+    rates = [{"date": day, "rate": 101.5}]
+    oil = [{"date": str(day), "rate": 61.2}]
+    x = model._training_features(model._prepare_data(sample_seed_data, rates, oil))
+    assert x.iloc[9].usd_rub_rate == 90
+    assert x.iloc[9].oil_price_usd == 75
+    assert x.iloc[10].usd_rub_rate == 101.5
+    assert x.iloc[10].oil_price_usd == 61.2

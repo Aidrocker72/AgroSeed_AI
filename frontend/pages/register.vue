@@ -4,12 +4,12 @@
       <h2>Регистрация</h2>
       <form @submit.prevent="handleRegister">
         <div class="form-group">
-          <label for="name">Имя:</label>
+          <label for="name">Компания или хозяйство</label>
           <input 
             type="text" 
             id="name" 
-            v-model="name" 
-            placeholder="Введите ваше имя"
+            v-model.trim="name" required maxlength="150"
+            placeholder="Название хозяйства"
           />
         </div>
         <div class="form-group">
@@ -81,7 +81,7 @@ const handleRegister = async () => {
  error.value = ''
   
   try {
-    await authStore.register(email.value, password.value)
+    await authStore.register(email.value, password.value, name.value)
     await router.push('/login')
   } catch (err: any) {
     error.value = err.data?.detail || err.message || 'Ошибка регистрации'

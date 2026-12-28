@@ -21,9 +21,9 @@ class SeedDataRepository(BaseRepository[SeedData]):
         stmt = select(SeedData).where(SeedData.territory_id == territory_id)
         if crop_name:
             stmt = stmt.where(SeedData.name == crop_name)
-        stmt = stmt.order_by(SeedData.date).offset(skip).limit(limit)
+        stmt = stmt.order_by(SeedData.date.desc(), SeedData.id.desc()).offset(skip).limit(limit)
         result = await db.execute(stmt)
-        return result.scalars().all()
+        return result.scalars().all()[::-1]
 
     async def get_by_territory_and_date_range(
         self,

@@ -4,6 +4,7 @@ from database.connection import get_db_session
 from schemas.forecast import ForecastResponse, ForecastCreate
 from services.forecast import ForecastService
 from auth.jwt import JWTAuth
+from auth.access import active_user
 from database.models import User
 
 
@@ -17,9 +18,11 @@ async def run_forecast(
     territory_id: int,
     crop_name: str = "Пшеница",
     forecast_period: int = 30,
-    current_user: User = Depends(jwt_auth.get_current_user),
+    current_user: User = Depends(active_user),
     db: AsyncSession = Depends(get_db_session),
 ):
+    if forecast_period not in (7, 14, 30, 90):
+        raise HTTPException(422, "Выберите период 7, 14, 30 или 90 дней")
     seed_data = await forecast_service.get_seed_data(territory_id, crop_name=crop_name)
     if not seed_data:
         raise HTTPException(
@@ -27,7 +30,10 @@ async def run_forecast(
             detail=f"Нет данных по культуре '{crop_name}' для территории {territory_id}.",
         )
 
-    news_data      = await forecast_service.get_news_data(territory_id)
+    if len({item["date"] for item in seed_data}) < 10:
+        raise HTTPException(422, "Нужно минимум 10 разных дат с ценами")
+    # Модель не использует новости, поэтому сбой их сбора не должен мешать прогнозу.
+    news_data = []
     exchange_rates = await forecast_service.get_exchange_rates()
     oil_prices     = await forecast_service.get_oil_prices()
 
@@ -42,6 +48,7 @@ async def run_forecast(
         user_id=current_user.id,
         territory_id=territory_id,
         raw_data={
+            "data_mode": "demo",
             "crop_name": crop_name,
             "forecast_period": forecast_period,
             "seed_data_count": len(seed_data),

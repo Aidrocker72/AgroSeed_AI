@@ -41,7 +41,7 @@
       <div class="controls-bottom">
         <button
           class="btn-compare"
-          :disabled="isRunning || !selectedTerritory || !selectedCrops.length"
+          :disabled="auth.user?.active === false || isRunning || !selectedTerritory || !selectedCrops.length"
           @click="runComparison"
         >
           {{ isRunning ? `Анализ ${progressLabel}` : 'Сравнить' }}
@@ -106,6 +106,7 @@
 <script setup lang="ts">
 definePageMeta({ middleware: 'auth' })
 
+const auth = useAuthStore()
 const forecastStore = useForecastStore()
 const { territories } = storeToRefs(forecastStore)
 
@@ -237,7 +238,7 @@ const exportCsv = () => {
   const dates = results.value[0].forecast.map((f: any) => f.date)
 
   const cropNames = results.value.map(r => r.crop)
-  const header = ['Дата', ...cropNames]
+  const header = ['Дата (демоданные)', ...cropNames]
   const rows = dates.map((date, i) => [
     date,
     ...results.value.map(r => r.forecast[i]?.predicted_price ?? ''),
@@ -248,7 +249,7 @@ const exportCsv = () => {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `agroseed_compare_${territory}_${selectedPeriod.value}d.csv`
+  a.download = `agroseed_demo_compare_${territory}_${selectedPeriod.value}d.csv`
   a.click()
   URL.revokeObjectURL(url)
 }

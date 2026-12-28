@@ -18,12 +18,12 @@ export const useAuthStore = defineStore('auth', () => {
     return response
   }
 
-  const register = async (email: string, password: string) => {
+  const register = async (email: string, password: string, company: string) => {
     const config = useRuntimeConfig()
     return await $fetch('/auth/register', {
       baseURL: config.public.apiBaseUrl,
       method: 'POST',
-      body: { email, password },
+      body: { email, password, company_name: company },
     })
   }
 
@@ -31,17 +31,17 @@ export const useAuthStore = defineStore('auth', () => {
     tokenCookie.value = null
     token.value = null
     user.value = null
-    navigateTo('/login')
+    return navigateTo('/login', { external: true })
   }
 
   const fetchUser = async () => {
     if (!token.value) return null
     try {
       const api = useApi()
-      user.value = await api('/users/me')
+      user.value = await api('/auth/me')
       return user.value
     } catch {
-      logout()
+      user.value = null
     }
   }
 

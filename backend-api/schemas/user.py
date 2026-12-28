@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from datetime import datetime
 from typing import Optional
 
@@ -9,6 +9,10 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     password: str
+
+
+class Registration(UserCreate):
+    company_name: str = Field(default="Моя компания", max_length=150, pattern=r"\S")
 
 
 class UserUpdate(BaseModel):

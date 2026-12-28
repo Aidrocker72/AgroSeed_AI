@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from database.connection import get_db_session
-from schemas.user import UserCreate, UserResponse
+from schemas.user import Registration, UserCreate, UserResponse
 from services.auth import AuthService
 from auth.jwt import JWTAuth
 from database.models import User
@@ -13,7 +13,7 @@ jwt_auth = JWTAuth()
 
 
 @router.post("/register", response_model=UserResponse)
-async def register(user_data: UserCreate, db: AsyncSession = Depends(get_db_session)):
+async def register(user_data: Registration, db: AsyncSession = Depends(get_db_session)):
     # Check if user already exists
     existing_user = await auth_service.get_user_by_email(db, user_data.email)
     if existing_user:
@@ -23,7 +23,7 @@ async def register(user_data: UserCreate, db: AsyncSession = Depends(get_db_sess
         )
     
     # Create new user
-    user = await auth_service.register_user(db, user_data.email, user_data.password)
+    user = await auth_service.register_user(db, user_data.email, user_data.password, user_data.company_name.strip())
     return user
 
 
@@ -43,3 +43,15 @@ async def login(credentials: UserCreate, db: AsyncSession = Depends(get_db_sessi
 @router.post("/refresh")
 async def refresh_token(current_user: User = Depends(jwt_auth.get_current_user)):
     return jwt_auth.create_token_response(current_user.id)
+
+
+@router.get("/me")
+async def account(current_user: User = Depends(jwt_auth.get_current_user)):
+    company = current_user.company
+    return {
+        "email": current_user.email,
+        "company": company.name,
+        "is_trial": company.is_trial,
+        "access_until": company.expires_utc,
+        "active": company.active,
+    }

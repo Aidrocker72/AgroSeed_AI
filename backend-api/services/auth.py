@@ -43,6 +43,6 @@ class AuthService:
     async def get_user_by_email(self, db: AsyncSession, email: str) -> Optional[User]:
         return await self.user_repository.get_by_email(db, email)
 
-    async def register_user(self, db: AsyncSession, email: str, password: str) -> User:
+    async def register_user(self, db: AsyncSession, email: str, password: str, company_name: str = "Моя компания") -> User:
         hashed_password = self.hash_password(password)
-        return await self.user_repository.create_user(db, email, hashed_password)
+        return await self.user_repository.create_user(db, email, hashed_password, company_name)

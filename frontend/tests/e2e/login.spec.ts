@@ -21,7 +21,7 @@ test.describe('Login Page', () => {
     await page.locator('button[type="submit"]').click()
     
     // Проверяем, что пользователь перенаправлен на главную страницу
-    await expect(page).toHaveURL('/dashboard')
+    await expect(page).toHaveURL('/offers')
   })
 
   test('should show error with invalid credentials', async ({ page }) => {

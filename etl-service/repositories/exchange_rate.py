@@ -16,11 +16,11 @@ class ExchangeRateRepository(BaseRepository[ExchangeRate]):
         stmt = (
             select(ExchangeRate)
             .where(ExchangeRate.currency == currency)
-            .order_by(ExchangeRate.date.asc())
+            .order_by(ExchangeRate.date.desc())
             .limit(limit)
         )
         result = await db.execute(stmt)
-        return result.scalars().all()
+        return result.scalars().all()[::-1]
 
     async def upsert_batch(self, db: AsyncSession, rates: List[ExchangeRate]) -> None:
         if not rates:

@@ -8,7 +8,7 @@ export default defineNuxtConfig({
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { hid: 'description', name: 'description', content: 'Система прогнозирования изменения цен сельхоз-семян' }
+        { hid: 'description', name: 'description', content: 'Сравнение предложений поставщиков семян' }
       ],
       link: [
         { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' }
@@ -39,5 +39,5 @@ export default defineNuxtConfig({
   },
 
   // Настройки devtools
-  devtools: { enabled: true }
+  devtools: { enabled: false }
 })

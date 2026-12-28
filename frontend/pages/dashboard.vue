@@ -39,7 +39,7 @@
             </div>
           </div>
 
-          <button type="submit" :disabled="loading || !selectedTerritory" class="btn btn-primary">
+          <button type="submit" :disabled="loading || !selectedTerritory || auth.user?.active === false" class="btn btn-primary">
             {{ loading ? 'Создание...' : 'Создать прогноз' }}
           </button>
           <div v-if="error" class="error-message">{{ error }}</div>
@@ -81,8 +81,9 @@ definePageMeta({
   middleware: 'auth'
 })
 
+const auth = useAuthStore()
 const forecastStore = useForecastStore()
-const { forecasts, territories, loading } = storeToRefs(forecastStore)
+const { forecasts, territories, loading, error } = storeToRefs(forecastStore)
 
 const crops = ['Пшеница', 'Кукуруза', 'Соя', 'Подсолнечник', 'Ячмень']
 const periods = [

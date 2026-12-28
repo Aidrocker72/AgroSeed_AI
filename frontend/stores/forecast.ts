@@ -35,6 +35,7 @@ export const useForecastStore = defineStore('forecast', () => {
 
   const fetchForecastById = async (id: number) => {
     loading.value = true
+    currentForecast.value = null
     try {
       const api = useApi()
       currentForecast.value = await api(`/forecast/${id}`)

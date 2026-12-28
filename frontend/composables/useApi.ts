@@ -7,16 +7,14 @@ export const useApi = () => {
     onRequest({ options }) {
       const token = authStore.token
       if (token) {
-        options.headers = {
-          ...options.headers as Record<string, string>,
-          Authorization: `Bearer ${token}`,
-        }
+        const headers = new Headers(options.headers)
+        headers.set('Authorization', `Bearer ${token}`)
+        options.headers = headers
       }
     },
     onResponseError({ response }) {
       if (response.status === 401) {
-        authStore.$patch({ token: null, isAuthenticated: false, user: null })
-        navigateTo('/login')
+        authStore.logout()
       }
     },
   })

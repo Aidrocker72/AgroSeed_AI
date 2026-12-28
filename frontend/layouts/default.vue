@@ -1,13 +1,24 @@
 <template>
   <div class="app-layout">
     <nav class="navbar" v-if="isAuthenticated">
-      <NuxtLink to="/dashboard" class="nav-logo">🌾 AgroSeed AI</NuxtLink>
+      <NuxtLink to="/offers" class="nav-logo">🌾 AgroSeed AI</NuxtLink>
       <div class="nav-right">
+        <NuxtLink to="/offers" class="nav-link">Прайсы</NuxtLink>
         <NuxtLink to="/dashboard" class="nav-link">Прогнозы</NuxtLink>
         <NuxtLink to="/compare" class="nav-link">Сравнение</NuxtLink>
         <button class="logout-btn" @click="logout">Выйти</button>
       </div>
     </nav>
+    <div v-if="isAuthenticated && user" class="account">
+      <strong>{{ user.company }}</strong> ·
+      <template v-if="user.active">
+        {{ user.is_trial ? 'Пробный доступ' : 'Подписка' }} до {{ new Date(user.access_until).toLocaleString('ru-RU') }}
+      </template>
+      <template v-else>Доступ истёк. История сохранена. Для продления свяжитесь с администратором.</template>
+    </div>
+    <div v-if="demo" class="notice">
+      <strong>Демонстрационный прогноз.</strong> Цены рассчитаны или сгенерированы. Предложения поставщиков в расчёте не участвуют.
+    </div>
     <main class="main-content">
       <slot />
     </main>
@@ -16,7 +27,11 @@
 
 <script setup lang="ts">
 const authStore = useAuthStore()
-const { isAuthenticated } = storeToRefs(authStore)
+const { isAuthenticated, user } = storeToRefs(authStore)
+const route = useRoute()
+const demo = computed(() => ['/dashboard', '/compare'].includes(route.path) || route.path.startsWith('/forecast/'))
+onMounted(() => { if (isAuthenticated.value) authStore.fetchUser() })
+watch(() => route.path, () => { if (isAuthenticated.value) authStore.fetchUser() })
 
 const logout = () => authStore.logout()
 </script>
@@ -27,6 +42,10 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
 </style>
 
 <style scoped>
+.account, .notice { padding: .7rem 1rem; text-align: center; font-size: .9rem; line-height: 1.5; overflow-wrap: anywhere; }
+.account { background: #e7f2eb; color: #214e38; }
+.notice { background: #fff3d3; color: #6b4407; }
+.nav-right { flex-wrap: wrap; }
 .app-layout {
   min-height: 100vh;
   display: flex;

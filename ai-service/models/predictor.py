@@ -9,8 +9,7 @@ from xgboost import XGBRegressor
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import mean_absolute_error, mean_squared_error
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
-import warnings
-warnings.filterwarnings('ignore')
+
 
 
 class PricePredictor:
@@ -22,67 +21,52 @@ class PricePredictor:
 
         os.makedirs(model_storage_path, exist_ok=True)
 
+    MODEL_TYPE = "XGBoost + ExponentialSmoothing"
+
     @staticmethod
-    def _build_rate_map(exchange_rates: List[Dict[str, Any]]) -> Dict[str, float]:
-        """date_str → usd_rub_rate lookup table."""
-        if not exchange_rates:
-            return {}
-        return {r["date"]: float(r["rate"]) for r in exchange_rates}
+    def _rate_series(records, dates, default):
+        # Актуальное значение на дату наблюдения, без заполнения из будущего.
+        values = {pd.Timestamp(r["date"]): float(r["rate"]) for r in records or []}
+        series = pd.Series(values, dtype=float).sort_index()
+        if series.empty:
+            return np.full(len(dates), default)
+        return series.reindex(dates, method="ffill").fillna(default).to_numpy()
 
-    def _prepare_data(
-        self,
-        seed_data: List[Dict[str, Any]],
-        exchange_rates: List[Dict[str, Any]] | None = None,
-        oil_prices: List[Dict[str, Any]] | None = None,
-    ) -> pd.DataFrame:
+    @staticmethod
+    def _features(date, history, rate, oil):
+        """history содержит только наблюдения до прогнозируемой даты."""
+        prices = np.asarray(history, dtype=float)
+        changes = np.diff(prices[-8:]) / prices[-8:-1]
+        return {
+            "year": date.year, "month": date.month, "day": date.day,
+            "day_of_year": date.timetuple().tm_yday, "day_of_week": date.weekday(),
+            "month_sin": np.sin(2 * np.pi * date.month / 12),
+            "month_cos": np.cos(2 * np.pi * date.month / 12),
+            **{f"price_lag_{n}": prices[-min(n, len(prices))] for n in (1, 7, 30, 90)},
+            **{f"price_ma_{n}": prices[-n:].mean() for n in (7, 14, 30)},
+            "price_change": changes[-1] if changes.size else 0.0,
+            "price_volatility": changes.std() if changes.size else 0.0,
+            "usd_rub_rate": rate, "oil_price_usd": oil,
+        }
+
+    def _prepare_data(self, seed_data, exchange_rates=None, oil_prices=None):
+        if not seed_data:
+            raise ValueError("Нет данных для прогноза")
         df = pd.DataFrame(seed_data)
-        df['date'] = pd.to_datetime(df['date'])
-        df = (df.sort_values('date')
-                .drop_duplicates(subset=['date'], keep='last')
-                .reset_index(drop=True))
+        df["date"] = pd.to_datetime(df["date"])
+        df = df.sort_values("date", kind="stable").drop_duplicates("date", keep="last").reset_index(drop=True)
+        if not np.isfinite(df.price).all() or (df.price <= 0).any():
+            raise ValueError("Цена должна быть положительной")
+        df["rate"] = self._rate_series(exchange_rates, df.date, 90.0)
+        df["oil"] = self._rate_series(oil_prices, df.date, 75.0)
+        return df
 
-        # Календарные фичи
-        df['year']        = df['date'].dt.year
-        df['month']       = df['date'].dt.month
-        df['day']         = df['date'].dt.day
-        df['day_of_year'] = df['date'].dt.dayofyear
-        df['day_of_week'] = df['date'].dt.dayofweek
-        # Синус/косинус для циклической сезонности
-        df['month_sin']   = np.sin(2 * np.pi * df['month'] / 12)
-        df['month_cos']   = np.cos(2 * np.pi * df['month'] / 12)
-
-        # Lag-фичи — лучше RF'у улавливать автокорреляцию
-        # fillna первым значением: при коротком ряде shift(N) даёт N NaN-строк
-        first_price = float(df['price'].iloc[0])
-        df['price_lag_1']  = df['price'].shift(1).fillna(first_price)
-        df['price_lag_7']  = df['price'].shift(7).fillna(first_price)
-        df['price_lag_30'] = df['price'].shift(30).fillna(first_price)
-        df['price_lag_90'] = df['price'].shift(90).fillna(first_price)
-
-        # Скользящие средние
-        df['price_ma_7']  = df['price'].rolling(7,  min_periods=1).mean()
-        df['price_ma_14'] = df['price'].rolling(14, min_periods=1).mean()
-        df['price_ma_30'] = df['price'].rolling(30, min_periods=1).mean()
-
-        # Изменение и волатильность
-        df['price_change']     = df['price'].pct_change().fillna(0)
-        df['price_volatility'] = df['price_change'].rolling(7, min_periods=1).std().fillna(0)
-
-        # Курс USD/RUB: присоединяем по дате, заполняем пропуски соседними значениями
-        rate_map = self._build_rate_map(exchange_rates or [])
-        df['usd_rub_rate'] = df['date'].dt.date.astype(str).map(rate_map)
-        df['usd_rub_rate'] = df['usd_rub_rate'].ffill().bfill().fillna(90.0)
-
-        # Цена нефти Brent (USD/барр.): топливо → транспорт → цена семян
-        oil_map = self._build_rate_map(oil_prices or [])
-        df['oil_price_usd'] = df['date'].dt.date.astype(str).map(oil_map)
-        df['oil_price_usd'] = df['oil_price_usd'].ffill().bfill().fillna(75.0)
-
-        # Sentiment (заглушка — данные есть, NLP в следующей итерации)
-        df['news_count']     = 0
-        df['sentiment_score'] = 0.0
-
-        return df.ffill().bfill()
+    def _training_features(self, df):
+        prices = df.price.to_numpy()
+        return pd.DataFrame([
+            self._features(df.date.iat[i], prices[max(0, i - 90):i], df.rate.iat[i-1], df.oil.iat[i-1])
+            for i in range(1, len(df))
+        ])
 
     def train(
         self,
@@ -96,22 +80,9 @@ class PricePredictor:
         if len(df) < 10:
             raise ValueError("Недостаточно данных для обучения (минимум 10 точек)")
 
-        feature_columns = [
-            'year', 'month', 'day', 'day_of_year', 'day_of_week',
-            'month_sin', 'month_cos',
-            'price_lag_1', 'price_lag_7', 'price_lag_30', 'price_lag_90',
-            'price_ma_7', 'price_ma_14', 'price_ma_30',
-            'price_change', 'price_volatility',
-            'usd_rub_rate', 'oil_price_usd',
-            'news_count', 'sentiment_score',
-        ]
-
-        df_clean = df.dropna(subset=feature_columns)
-        if len(df_clean) < 10:
-            raise ValueError("Недостаточно данных после очистки")
-
-        X = df_clean[feature_columns]
-        y = df_clean['price']
+        X = self._training_features(df)
+        feature_columns = list(X.columns)
+        y = df.price.iloc[1:].reset_index(drop=True)
 
         X_train, X_test, y_train, y_test = train_test_split(
             X, y, test_size=0.2, random_state=42, shuffle=False
@@ -120,7 +91,7 @@ class PricePredictor:
         self.price_model = XGBRegressor(
             n_estimators=300, max_depth=6, learning_rate=0.05,
             subsample=0.8, colsample_bytree=0.8,
-            random_state=42, n_jobs=-1, verbosity=0,
+            random_state=42, n_jobs=2, verbosity=0,
         )
         self.price_model.fit(X_train, y_train)
 
@@ -128,9 +99,12 @@ class PricePredictor:
         mae  = mean_absolute_error(y_test, y_pred)
         rmse = float(np.sqrt(mean_squared_error(y_test, y_pred)))
 
+        # После проверки используем и последние наблюдения для рабочего прогноза.
+        self.price_model.fit(X, y)
+
         # Holt-Winters — годовая сезонность если данных достаточно
         series = df.set_index('date')['price'].asfreq('D').ffill()
-        sp = min(365, len(series) // 2)
+        sp = 365
         try:
             if len(series) >= sp * 2 and sp > 1:
                 self.trend_model = ExponentialSmoothing(
@@ -147,10 +121,13 @@ class PricePredictor:
         self._feature_columns = feature_columns
 
         return {
-            "model_type": "RandomForest + ExponentialSmoothing",
+            "model_type": self.MODEL_TYPE,
             "training_samples": len(X_train),
             "test_samples": len(X_test),
-            "mae": round(mae, 2),
+            "evaluation": "one_step_xgboost",
+            "naive_mae": round(float(mean_absolute_error(y_test, X_test["price_lag_1"])), 2),
+            "mse": round(rmse ** 2, 2),
+            "mae": round(float(mae), 2),
             "rmse": round(rmse, 2),
             "features_used": feature_columns,
         }
@@ -179,58 +156,21 @@ class PricePredictor:
         price_buf = deque(df['price'].values[-90:], maxlen=90)
 
         # Последние известные значения — для будущих дат используем их как константы
-        last_rate     = float(df['usd_rub_rate'].iloc[-1])
-        last_oil      = float(df['oil_price_usd'].iloc[-1])
+        last_rate     = float(df['rate'].iloc[-1])
+        last_oil      = float(df['oil'].iloc[-1])
 
         forecast_data = []
         upper_bound   = []
         lower_bound   = []
 
         for i, date in enumerate(future_dates):
-            buf = list(price_buf)
-
-            lag_1  = buf[-1]
-            lag_7  = buf[-7]  if len(buf) >= 7  else buf[0]
-            lag_30 = buf[-30] if len(buf) >= 30 else buf[0]
-            lag_90 = buf[-90] if len(buf) >= 90 else buf[0]
-
-            ma_7  = float(np.mean(buf[-7:]))
-            ma_14 = float(np.mean(buf[-14:])) if len(buf) >= 14 else float(np.mean(buf))
-            ma_30 = float(np.mean(buf[-30:])) if len(buf) >= 30 else float(np.mean(buf))
-
-            prev_price    = buf[-2] if len(buf) >= 2 else buf[-1]
-            price_change  = (lag_1 - prev_price) / prev_price if prev_price else 0.0
-            price_volatility = float(np.std(buf[-7:])) / lag_1 if lag_1 and len(buf) >= 7 else 0.0
-
-            features = pd.DataFrame([{
-                'year':            date.year,
-                'month':           date.month,
-                'day':             date.day,
-                'day_of_year':     date.timetuple().tm_yday,
-                'day_of_week':     date.weekday(),
-                'month_sin':       np.sin(2 * np.pi * date.month / 12),
-                'month_cos':       np.cos(2 * np.pi * date.month / 12),
-                'price_lag_1':     lag_1,
-                'price_lag_7':     lag_7,
-                'price_lag_30':    lag_30,
-                'price_lag_90':    lag_90,
-                'price_ma_7':      ma_7,
-                'price_ma_14':     ma_14,
-                'price_ma_30':     ma_30,
-                'price_change':    price_change,
-                'price_volatility': price_volatility,
-                'usd_rub_rate':    last_rate,
-                'oil_price_usd':   last_oil,
-                'news_count':      0,
-                'sentiment_score': 0.0,
-            }])
-
-            rf_pred = float(self.price_model.predict(features)[0])
+            features = pd.DataFrame([self._features(date, price_buf, last_rate, last_oil)])
+            xgb_pred = float(self.price_model.predict(features)[0])
             hw_pred = float(hw_values[i])
 
-            # RF точнее на коротком горизонте, HW берёт тренд на длинном
+            # Доля тренда увеличивается с горизонтом прогноза
             weight   = 1.0 - (i / forecast_period) * 0.4
-            combined = weight * rf_pred + (1 - weight) * hw_pred
+            combined = weight * xgb_pred + (1 - weight) * hw_pred
 
             # Обновляем буфер предсказанным значением
             price_buf.append(combined)
@@ -241,7 +181,7 @@ class PricePredictor:
             forecast_data.append({
                 "date":            date.strftime('%Y-%m-%d'),
                 "predicted_price": round(combined, 2),
-                "rf_prediction":   round(rf_pred, 2),
+                "xgb_prediction":   round(xgb_pred, 2),
                 "hw_prediction":   round(hw_pred, 2),
             })
             upper_bound.append(round(combined + margin, 2))
@@ -254,7 +194,7 @@ class PricePredictor:
                 "lower_bound": lower_bound,
             },
             "model_info": {
-                "model_type":       "RandomForest + ExponentialSmoothing",
+                "model_type":       self.MODEL_TYPE,
                 "forecast_period":  forecast_period,
                 "last_known_price": round(float(df['price'].iloc[-1]), 2),
                 "last_known_date":  df['date'].iloc[-1].strftime('%Y-%m-%d'),

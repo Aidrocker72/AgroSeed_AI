@@ -56,7 +56,7 @@ const handleLogin = async () => {
   
   try {
     await authStore.login(email.value, password.value)
-    await router.push('/dashboard')
+    await router.push('/offers')
   } catch (err: any) {
     error.value = err.data?.detail || err.message || 'Ошибка входа'
   } finally {

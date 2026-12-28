@@ -45,21 +45,17 @@ def test_predict_endpoint():
         "forecast_period": 7
     }
     
-    response = client.post("/predict", json=payload)
+    response = client.post("/predict/predict", json=payload)
     
-    # Временно ожидаем 500 ошибку, так как модель не обучена
-    # В реальном сценарии нужно сначала обучить модель
-    assert response.status_code in [200, 500]
-    
-    if response.status_code == 200:
-        data = response.json()
-        assert "forecast" in data
-        assert "confidence_interval" in data
-        assert "model_info" in data
-        assert len(data["forecast"]) == 7
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data["forecast"]) == 7
+    assert "confidence_interval" in data
+    assert data["model_info"]["model_type"].startswith("XGBoost")
 
 
-def test_train_endpoint():
+def test_train_endpoint(tmp_path, monkeypatch):
+    monkeypatch.setattr("routers.predict.predictor.model_storage_path", str(tmp_path))
     """Тест эндпоинта обучения"""
     # Подготовка тестовых данных
     seed_data = [
@@ -85,7 +81,7 @@ def test_train_endpoint():
         "news_data": news_data
     }
     
-    response = client.post("/train", json=payload)
+    response = client.post("/predict/train", json=payload)
     assert response.status_code == 200
     
     data = response.json()

@@ -40,7 +40,7 @@
           </div>
           <div class="card stat-card">
             <div class="stat-label">Модель</div>
-            <div class="stat-value model-name">{{ currentForecast.ai_result?.model_info?.model_type || 'RF + HW' }}</div>
+            <div class="stat-value model-name">{{ currentForecast.ai_result?.model_info?.model_type || 'Нет данных' }}</div>
           </div>
         </div>
       </div>
@@ -196,7 +196,7 @@ const exportCsv = () => {
   const crop = f.raw_data?.crop_name || ''
   const period = f.raw_data?.forecast_period || 30
 
-  const header = ['Дата', 'Прогноз (₽)', 'Нижняя граница (₽)', 'Верхняя граница (₽)', 'Изменение (%)']
+  const header = ['Дата', 'Демопрогноз (₽)', 'Нижняя граница (₽)', 'Верхняя граница (₽)', 'Изменение (%)']
   const rows = forecast.map((item: any, i: number) => {
     const prev = forecast[i - 1]
     const pct = prev ? (((item.predicted_price - prev.predicted_price) / prev.predicted_price) * 100).toFixed(2) : ''
@@ -210,7 +210,7 @@ const exportCsv = () => {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `agroseed_${territory}_${crop}_${period}d.csv`
+  a.download = `agroseed_demo_${territory}_${crop}_${period}d.csv`
   a.click()
   URL.revokeObjectURL(url)
 }

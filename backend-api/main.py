@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from config.settings import settings
 from database.connection import AsyncSessionLocal
-from routers import auth, territories, forecast
+from routers import auth, territories, forecast, offers
 from services.seed import seed_territories
 
 
@@ -31,6 +31,7 @@ app.add_middleware(
 
 prefix = settings.api_prefix
 app.include_router(auth.router, prefix=f"{prefix}/auth", tags=["Authentication"])
+app.include_router(offers.router, prefix=f"{prefix}/offers", tags=["Offers"])
 app.include_router(territories.router, prefix=f"{prefix}/territories", tags=["Territories"])
 app.include_router(forecast.router, prefix=f"{prefix}/forecast", tags=["Forecasts"])
 

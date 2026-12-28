@@ -27,7 +27,7 @@ async def predict_price(input_data: PredictionInput) -> Dict[str, Any]:
         rates_list = [item.model_dump() for item in input_data.exchange_rates] if input_data.exchange_rates else None
         oil_list   = [item.model_dump() for item in input_data.oil_prices] if input_data.oil_prices else None
 
-        # Всегда переобучаем — каждый запрос может содержать данные другой культуры
+        predictor = PricePredictor(model_storage_path=settings.model_storage_path)
         predictor.train(seed_list, news_list, exchange_rates=rates_list, oil_prices=oil_list)
 
         result = predictor.predict(
@@ -61,6 +61,8 @@ async def train_model(input_data: PredictionInput) -> Dict[str, Any]:
         result = predictor.train(
             seed_data=[item.model_dump() for item in input_data.seed_data],
             news_data=[item.model_dump() for item in input_data.news_data],
+            exchange_rates=[item.model_dump() for item in input_data.exchange_rates or []],
+            oil_prices=[item.model_dump() for item in input_data.oil_prices or []],
         )
         
         execution_time = time.time() - start_time
